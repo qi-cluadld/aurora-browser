@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Python packaging
+build/
+dist/
+*.spec.bak
+
+# C#
+bin/
+obj/
+publish/
+.vs/
+*.user
+*.suo
+AuroraCef.pdb
+
+# Binaries / large runtime files
+*.exe
+*.dll
+*.pdb
+*.zip
+chrome-win/
+profile/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
+
+# Local secrets
+*.token
+.env

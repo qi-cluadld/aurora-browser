@@ -1,0 +1,6 @@
+# 运行依赖
+PyQt5==5.15.11
+PyQtWebEngine==5.15.7
+
+# 打包工具（只在本机生成 exe 时需要）
+pyinstaller>=6.10

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora Chromium 161</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #202124;
+    background:
+      radial-gradient(circle at 18% 12%, #dbeafe 0, transparent 34%),
+      radial-gradient(circle at 82% 88%, #dcfce7 0, transparent 36%),
+      #f8fafc;
+    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  }
+  main { width: min(760px, 88vw); text-align: center; }
+  .logo {
+    width: 86px; height: 86px; margin: 0 auto 22px;
+    display: grid; place-items: center;
+    border-radius: 24px; color: #fff;
+    font-size: 50px; font-weight: 700;
+    background: linear-gradient(145deg, #1a73e8, #0b57d0);
+    box-shadow: 0 14px 34px rgba(26, 115, 232, .3);
+  }
+  h1 { margin: 0 0 8px; font-size: 30px; font-weight: 600; letter-spacing: -.4px; }
+  .sub { margin: 0 0 30px; color: #5f6368; font-size: 14px; }
+  form { display: flex; gap: 10px; }
+  input {
+    flex: 1; height: 52px; padding: 0 22px;
+    border: 1px solid #dadce0; border-radius: 26px;
+    outline: none; background: #fff; color: #202124;
+    font-size: 15px; box-shadow: 0 3px 14px rgba(0, 0, 0, .07);
+  }
+  input:focus { border-color: #1a73e8; box-shadow: 0 3px 18px rgba(26, 115, 232, .18); }
+  select, button {
+    height: 52px; border-radius: 26px; border: 1px solid #dadce0;
+    background: #fff; color: #3c4043; padding: 0 18px; font-size: 14px;
+    cursor: pointer;
+  }
+  button { background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: 600; }
+  .links { display: flex; gap: 12px; justify-content: center; margin-top: 32px; flex-wrap: wrap; }
+  .links a {
+    color: #3c4043; text-decoration: none; font-size: 13px;
+    background: rgba(255, 255, 255, .8); border: 1px solid #e5e7eb;
+    border-radius: 18px; padding: 8px 14px;
+  }
+  .links a:hover { border-color: #1a73e8; color: #1a73e8; }
+  .hint { margin-top: 34px; color: #80868b; font-size: 12px; line-height: 1.8; }
+  code { background: #eef2f7; border-radius: 5px; padding: 1px 5px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo">A</div>
+  <h1>Aurora Chromium 161</h1>
+  <p class="sub">独立便携浏览器 · Chromium 161.0.8200.0</p>
+
+  <form id="search">
+    <input id="query" autofocus autocomplete="off" placeholder="搜索网页或输入网址">
+    <select id="engine" aria-label="搜索引擎">
+      <option value="https://yandex.com/search/?text=">Yandex</option>
+      <option value="https://www.google.com/search?q=">Google</option>
+      <option value="https://www.bing.com/search?q=">Bing</option>
+      <option value="https://www.baidu.com/s?wd=">百度</option>
+      <option value="https://duckduckgo.com/?q=">DuckDuckGo</option>
+    </select>
+    <button type="submit">搜索</button>
+  </form>
+
+  <div class="links">
+    <a href="https://yandex.com">Yandex</a>
+    <a href="https://www.google.com">Google</a>
+    <a href="https://www.bing.com">Bing</a>
+    <a href="https://www.baidu.com">百度</a>
+    <a href="https://github.com">GitHub</a>
+    <a href="https://www.bilibili.com">哔哩哔哩</a>
+  </div>
+
+  <div class="hint">
+    Chromium 原生界面 · 独立配置目录 <code>profile</code><br>
+    新标签页仍是 Chromium 默认页；Aurora 起始页在启动时打开。
+  </div>
+</main>
+<script>
+  document.getElementById('search').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var query = document.getElementById('query').value.trim();
+    if (!query) return;
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(query) || /^[\w-]+(\.[\w-]+)+/.test(query)) {
+      location.href = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(query) ? query : 'https://' + query;
+      return;
+    }
+    var engine = document.getElementById('engine').value;
+    location.href = engine + encodeURIComponent(query);
+  });
+</script>
+</body>
+</html>
