@@ -79,6 +79,24 @@ D:\Dotnet8\dotnet.exe publish D:\AuroraCef\AuroraCef.csproj `
 
 发布目录中必须保留 CEF 的 DLL、`CefSharp.BrowserSubprocess.exe`、locales、resources 等文件，不能只复制 exe。
 
+## MSI 安装包
+
+- 安装包：`D:\AuroraCef\AuroraCef-2.0.0-x64.msi`
+- 安装方式：**per-user**，不需要管理员权限
+- 安装位置：`%LOCALAPPDATA%\Programs\Aurora CEF`
+- 会创建开始菜单快捷方式，并写入“应用和功能”卸载项
+- 已实测：静默安装、启动、卸载均正常
+
+重新构建：
+
+```powershell
+# 安装 WiX 5（v7 需要接受 OSMF EULA，不建议）
+D:\Dotnet8\dotnet.exe tool install wix --version 5.0.2 --tool-path D:\WiX5
+
+# 先完成便携版发布，再构建 MSI
+.\installer\build-msi.ps1 -Wix D:\WiX5\wix.exe
+```
+
 ## 源码结构
 
 - `Program.cs`：CEF 初始化、应用入口
