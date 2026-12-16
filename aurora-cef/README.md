@@ -36,6 +36,7 @@ Windows 桌面浏览器项目，使用 **C# WinForms + CefSharp 156**，真正�
 - **个性化**：浅色 / 深色主题、4 种强调色、6 种新标签页渐变背景、自定义背景图片、起始页书签快捷方式
 - **新标签页**：显示最多 8 个书签快捷方式，右下角“个性化”入口
 - 自绘“新建标签页 +”按钮，与标签栏垂直居中对齐
+- 2.1.1：去掉标签栏/工具栏默认外边距，修复标签标题偏低、刷新/导航图标与地址栏不居中的问题
 - 独立 Cookie / 缓存目录
 - 启动时可恢复上次会话
 - `target=_blank` 新标签页打开
@@ -84,13 +85,13 @@ D:\Dotnet8\dotnet.exe publish D:\AuroraCef\AuroraCef.csproj `
 
 ## MSI 安装包
 
-- 安装包：`D:\AuroraCef\AuroraCef-2.1.0-x64.msi`
+- 安装包：`D:\AuroraCef\AuroraCef-2.1.1-x64.msi`
 - 安装方式：**per-user**，不需要管理员权限
 - 安装位置：`%LOCALAPPDATA%\Programs\Aurora CEF`
 - 会创建开始菜单快捷方式，并写入“应用和功能”卸载项
 - 已实测：静默安装、启动、卸载均正常
 
-重新构建（以 2.1.0 为例）：
+重新构建（以 2.1.1 为例）：
 
 ```powershell
 # 安装 WiX 5（v7 需要接受 OSMF EULA，不建议）

@@ -133,6 +133,7 @@ public sealed class MainForm : Form, IMessageFilter
         Controls.Add(_root);
 
         _tabStrip.Dock = DockStyle.Fill;
+        _tabStrip.Margin = Padding.Empty;
         _tabStrip.BackColor = AppTheme.TabStrip;
         _tabStrip.Padding = new Padding(8, 4, 8, 0);
         _tabsFlow.Dock = DockStyle.Fill;
@@ -167,6 +168,7 @@ public sealed class MainForm : Form, IMessageFilter
         _contentLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _bookmarksBar.Dock = DockStyle.Fill;
+        _bookmarksBar.Margin = Padding.Empty;
         _bookmarksBar.FlowDirection = FlowDirection.LeftToRight;
         _bookmarksBar.WrapContents = false;
         _bookmarksBar.AutoScroll = false;
@@ -175,12 +177,14 @@ public sealed class MainForm : Form, IMessageFilter
         _contentLayout.Controls.Add(_bookmarksBar, 0, 0);
 
         _findBar.Dock = DockStyle.Fill;
+        _findBar.Margin = Padding.Empty;
         _findBar.BackColor = AppTheme.Surface;
         _findBar.Padding = new Padding(10, 5, 10, 5);
         BuildFindBar();
         _contentLayout.Controls.Add(_findBar, 0, 1);
 
         _browserHost.Dock = DockStyle.Fill;
+        _browserHost.Margin = Padding.Empty;
         _browserHost.BackColor = AppTheme.Window;
         _contentLayout.Controls.Add(_browserHost, 0, 2);
         _root.Controls.Add(_contentLayout, 0, 2);
@@ -195,6 +199,7 @@ public sealed class MainForm : Form, IMessageFilter
     private Control BuildToolbar()
     {
         _toolbar.Dock = DockStyle.Fill;
+        _toolbar.Margin = Padding.Empty;
         _toolbar.BackColor = AppTheme.Window;
         _toolbar.Padding = new Padding(10, 7, 10, 7);
         _toolbarTable.Dock = DockStyle.Fill;
@@ -262,7 +267,7 @@ public sealed class MainForm : Form, IMessageFilter
 
         _engineCombo.Font = new Font("Microsoft YaHei UI", 9F);
         _engineCombo.Size = new Size(104, 32);
-        _engineCombo.Margin = new Padding(0, 4, 6, 0);
+        _engineCombo.Margin = new Padding(0, 2, 6, 0);
         foreach (var engine in UrlResolver.SearchEngines.Keys)
         {
             _engineCombo.AddItem(engine);
@@ -277,7 +282,7 @@ public sealed class MainForm : Form, IMessageFilter
         _menuButton.FlatAppearance.BorderSize = 0;
         _menuButton.BackColor = Color.Transparent;
         _menuButton.ForeColor = AppTheme.Icon;
-        _menuButton.Size = new Size(34, 34);
+        _menuButton.Size = new Size(32, 32);
         _menuButton.Margin = new Padding(0, 2, 0, 0);
         _menuButton.Cursor = Cursors.Hand;
         _menuButton.TabStop = false;
