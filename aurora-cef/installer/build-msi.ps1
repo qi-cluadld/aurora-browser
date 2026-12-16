@@ -12,11 +12,11 @@ if (-not (Test-Path $publish)) {
 
 Push-Location $PSScriptRoot
 try {
-    & $Wix build Product.wxs -o (Join-Path $root "AuroraCef-2.0.0-x64.msi")
+    & $Wix build Product.wxs -o (Join-Path $root "AuroraCef-2.1.0-x64.msi")
     if ($LASTEXITCODE -ne 0) {
         throw "WiX build failed: $LASTEXITCODE"
     }
-    Write-Host "MSI: $(Join-Path $root 'AuroraCef-2.0.0-x64.msi')"
+    Write-Host "MSI: $(Join-Path $root 'AuroraCef-2.1.0-x64.msi')"
 }
 finally {
     Pop-Location

@@ -25,6 +25,11 @@ public sealed class AppSettings
     public string DownloadDirectory { get; set; } = string.Empty;
     public bool AskDownloadPath { get; set; } = true;
     public bool ShowBookmarksBar { get; set; } = true;
+    public string Theme { get; set; } = "light";
+    public string Accent { get; set; } = "blue";
+    public string StartBackground { get; set; } = "aurora";
+    public string CustomBackgroundPath { get; set; } = string.Empty;
+    public bool ShowStartShortcuts { get; set; } = true;
     public int WindowWidth { get; set; } = 1280;
     public int WindowHeight { get; set; } = 840;
     public List<string> SessionUrls { get; set; } = new();

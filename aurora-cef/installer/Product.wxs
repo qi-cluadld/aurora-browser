@@ -3,8 +3,8 @@
   <Package
       Name="Aurora CEF"
       Manufacturer="Aurora Browser"
-      Version="2.0.0"
-      ProductCode="8E4930C7-C25C-40ED-B85B-4D12A3017E69"
+      Version="2.1.0"
+      ProductCode="49A26A67-C20D-4ED5-8EA2-DD01DE5F6816"
       UpgradeCode="B64CCB3E-2694-42E6-959F-CDB844DFCFC2"
       Scope="perUser"
       Compressed="yes">

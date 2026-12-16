@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using CefSharp;
 using CefSharp.WinForms;
 
@@ -15,6 +16,13 @@ public sealed class MainForm : Form, IMessageFilter
     private TabEntry _active;
 
     private readonly Panel _browserHost = new();
+    private readonly TableLayoutPanel _root = new();
+    private readonly Panel _tabStrip = new();
+    private readonly Panel _toolbar = new();
+    private readonly TableLayoutPanel _toolbarTable = new();
+    private readonly FlowLayoutPanel _navFlow = new();
+    private readonly FlowLayoutPanel _rightFlow = new();
+    private readonly FlowLayoutPanel _findLayout = new();
     private readonly FlowLayoutPanel _tabsFlow = new();
     private readonly TableLayoutPanel _contentLayout = new();
     private readonly RowStyle _bookmarksRow = new(SizeType.Absolute, BookmarksHeight);
@@ -24,16 +32,23 @@ public sealed class MainForm : Form, IMessageFilter
     private readonly TextBox _findEdit = new();
     private readonly Label _findLabel = new();
     private readonly Omnibox _omnibox = new();
-    private readonly ComboBox _engineCombo = new();
+    private readonly EngineSelector _engineCombo = new();
     private readonly NavButton _backButton = new(NavKind.Back);
     private readonly NavButton _forwardButton = new(NavKind.Forward);
     private readonly NavButton _reloadButton = new(NavKind.Reload);
-    private readonly Button _newTabButton = new();
+    private readonly NavButton _newTabButton = new(NavKind.NewTab);
+    private readonly NavButton _themeButton = new(NavKind.Theme);
     private readonly Button _menuButton = new();
     private readonly Button _starButton = new();
+    private readonly List<Button> _findButtons = new();
+    private readonly ToolTip _toolTip = new();
     private readonly DownloadManager _downloads;
     private string _searchEngine = UrlResolver.DefaultEngine;
     private bool _starUpdating;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr hwnd, int attribute, ref int value, int size);
 
     private sealed class TabEntry
     {
@@ -106,57 +121,47 @@ public sealed class MainForm : Form, IMessageFilter
 
     private void BuildUi()
     {
-        var root = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty,
-            BackColor = Color.White,
-        };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, TabStripHeight));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, ToolbarHeight));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        Controls.Add(root);
+        _root.Dock = DockStyle.Fill;
+        _root.ColumnCount = 1;
+        _root.RowCount = 3;
+        _root.Margin = Padding.Empty;
+        _root.Padding = Padding.Empty;
+        _root.BackColor = AppTheme.Window;
+        _root.RowStyles.Add(new RowStyle(SizeType.Absolute, TabStripHeight));
+        _root.RowStyles.Add(new RowStyle(SizeType.Absolute, ToolbarHeight));
+        _root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        Controls.Add(_root);
 
-        var tabStrip = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(222, 225, 230),
-            Padding = new Padding(8, 4, 8, 0),
-        };
+        _tabStrip.Dock = DockStyle.Fill;
+        _tabStrip.BackColor = AppTheme.TabStrip;
+        _tabStrip.Padding = new Padding(8, 4, 8, 0);
         _tabsFlow.Dock = DockStyle.Fill;
         _tabsFlow.FlowDirection = FlowDirection.LeftToRight;
         _tabsFlow.WrapContents = false;
-        _tabsFlow.AutoScroll = true;
+        _tabsFlow.AutoScroll = false;
         _tabsFlow.BackColor = Color.Transparent;
         _tabsFlow.Margin = Padding.Empty;
         _tabsFlow.Padding = Padding.Empty;
-        tabStrip.Controls.Add(_tabsFlow);
+        _tabsFlow.Resize += (_, _) => LayoutTabs();
+        _tabsFlow.MouseWheel += (_, e) => ShortcutNextTab(e.Delta < 0 ? 1 : -1);
+        _tabStrip.Controls.Add(_tabsFlow);
 
-        _newTabButton.Text = "+";
-        _newTabButton.Font = new Font("Segoe UI", 15F);
-        _newTabButton.FlatStyle = FlatStyle.Flat;
-        _newTabButton.FlatAppearance.BorderSize = 0;
+        _newTabButton.Size = new Size(32, 32);
+        _newTabButton.Margin = new Padding(4, 6, 0, 0);
         _newTabButton.BackColor = Color.Transparent;
-        _newTabButton.ForeColor = Color.FromArgb(95, 99, 104);
-        _newTabButton.Size = new Size(30, 30);
-        _newTabButton.Margin = new Padding(4, 7, 0, 0);
-        _newTabButton.Cursor = Cursors.Hand;
-        _newTabButton.TabStop = false;
         _newTabButton.Click += (_, _) => AddTab();
+        _toolTip.SetToolTip(_newTabButton, "新建标签页 (Ctrl+T)");
         _tabsFlow.Controls.Add(_newTabButton);
-        root.Controls.Add(tabStrip, 0, 0);
+        _root.Controls.Add(_tabStrip, 0, 0);
 
-        root.Controls.Add(BuildToolbar(), 0, 1);
+        _root.Controls.Add(BuildToolbar(), 0, 1);
 
         _contentLayout.Dock = DockStyle.Fill;
         _contentLayout.ColumnCount = 1;
         _contentLayout.RowCount = 3;
         _contentLayout.Margin = Padding.Empty;
         _contentLayout.Padding = Padding.Empty;
-        _contentLayout.BackColor = Color.White;
+        _contentLayout.BackColor = AppTheme.Window;
         _contentLayout.RowStyles.Add(_bookmarksRow);
         _contentLayout.RowStyles.Add(_findRow);
         _contentLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -164,59 +169,51 @@ public sealed class MainForm : Form, IMessageFilter
         _bookmarksBar.Dock = DockStyle.Fill;
         _bookmarksBar.FlowDirection = FlowDirection.LeftToRight;
         _bookmarksBar.WrapContents = false;
-        _bookmarksBar.AutoScroll = true;
-        _bookmarksBar.BackColor = Color.White;
+        _bookmarksBar.AutoScroll = false;
+        _bookmarksBar.BackColor = AppTheme.Window;
         _bookmarksBar.Padding = new Padding(8, 3, 8, 0);
         _contentLayout.Controls.Add(_bookmarksBar, 0, 0);
 
         _findBar.Dock = DockStyle.Fill;
-        _findBar.BackColor = Color.White;
+        _findBar.BackColor = AppTheme.Surface;
         _findBar.Padding = new Padding(10, 5, 10, 5);
         BuildFindBar();
         _contentLayout.Controls.Add(_findBar, 0, 1);
 
         _browserHost.Dock = DockStyle.Fill;
-        _browserHost.BackColor = Color.White;
+        _browserHost.BackColor = AppTheme.Window;
         _contentLayout.Controls.Add(_browserHost, 0, 2);
-        root.Controls.Add(_contentLayout, 0, 2);
+        _root.Controls.Add(_contentLayout, 0, 2);
 
         RefreshBookmarksBar();
         ApplyBookmarksVisibility();
         UpdatePlaceholder();
         UpdateStar();
+        ApplyTheme();
     }
 
     private Control BuildToolbar()
     {
-        var toolbar = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            Padding = new Padding(10, 7, 10, 7),
-        };
-        var table = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 3,
-            RowCount = 1,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty,
-            BackColor = Color.White,
-        };
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 212));
-        table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        _toolbar.Dock = DockStyle.Fill;
+        _toolbar.BackColor = AppTheme.Window;
+        _toolbar.Padding = new Padding(10, 7, 10, 7);
+        _toolbarTable.Dock = DockStyle.Fill;
+        _toolbarTable.ColumnCount = 3;
+        _toolbarTable.RowCount = 1;
+        _toolbarTable.Margin = Padding.Empty;
+        _toolbarTable.Padding = Padding.Empty;
+        _toolbarTable.BackColor = AppTheme.Window;
+        _toolbarTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 108));
+        _toolbarTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        _toolbarTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 246));
+        _toolbarTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var navFlow = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty,
-            BackColor = Color.White,
-        };
+        _navFlow.Dock = DockStyle.Fill;
+        _navFlow.FlowDirection = FlowDirection.LeftToRight;
+        _navFlow.WrapContents = false;
+        _navFlow.Margin = Padding.Empty;
+        _navFlow.Padding = Padding.Empty;
+        _navFlow.BackColor = AppTheme.Window;
         _backButton.Margin = new Padding(0, 2, 0, 0);
         _forwardButton.Margin = new Padding(0, 2, 0, 0);
         _reloadButton.Margin = new Padding(0, 2, 0, 0);
@@ -225,84 +222,88 @@ public sealed class MainForm : Form, IMessageFilter
         _reloadButton.Click += (_, _) => ReloadPage();
         _backButton.Enabled = false;
         _forwardButton.Enabled = false;
-        navFlow.Controls.Add(_backButton);
-        navFlow.Controls.Add(_forwardButton);
-        navFlow.Controls.Add(_reloadButton);
-        table.Controls.Add(navFlow, 0, 0);
+        _navFlow.Controls.Add(_backButton);
+        _navFlow.Controls.Add(_forwardButton);
+        _navFlow.Controls.Add(_reloadButton);
+        _toolbarTable.Controls.Add(_navFlow, 0, 0);
 
         _omnibox.Dock = DockStyle.Fill;
         _omnibox.Margin = new Padding(6, 0, 6, 0);
         _omnibox.Submitted += (_, _) => NavigateToAddress();
-        table.Controls.Add(_omnibox, 1, 0);
+        _toolbarTable.Controls.Add(_omnibox, 1, 0);
 
-        var rightFlow = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty,
-            BackColor = Color.White,
-        };
+        _rightFlow.Dock = DockStyle.Fill;
+        _rightFlow.FlowDirection = FlowDirection.LeftToRight;
+        _rightFlow.WrapContents = false;
+        _rightFlow.Margin = Padding.Empty;
+        _rightFlow.Padding = Padding.Empty;
+        _rightFlow.BackColor = AppTheme.Window;
+
+        _themeButton.Size = new Size(32, 32);
+        _themeButton.Margin = new Padding(0, 2, 2, 0);
+        _themeButton.BackColor = Color.Transparent;
+        _themeButton.Click += (_, _) => OpenPersonalize();
+        _toolTip.SetToolTip(_themeButton, "个性化");
+        _rightFlow.Controls.Add(_themeButton);
 
         _starButton.Text = "☆";
         _starButton.Font = new Font("Segoe UI Symbol", 14F);
         _starButton.FlatStyle = FlatStyle.Flat;
         _starButton.FlatAppearance.BorderSize = 0;
         _starButton.BackColor = Color.Transparent;
-        _starButton.ForeColor = Color.FromArgb(95, 99, 104);
+        _starButton.ForeColor = AppTheme.Icon;
         _starButton.Size = new Size(32, 32);
         _starButton.Margin = new Padding(0, 2, 2, 0);
         _starButton.Cursor = Cursors.Hand;
         _starButton.TabStop = false;
         _starButton.Click += (_, _) => ToggleBookmark();
-        rightFlow.Controls.Add(_starButton);
+        _toolTip.SetToolTip(_starButton, "收藏 / 取消收藏 (Ctrl+D)");
+        _rightFlow.Controls.Add(_starButton);
 
-        _engineCombo.DropDownStyle = ComboBoxStyle.DropDownList;
-        _engineCombo.FlatStyle = FlatStyle.Flat;
         _engineCombo.Font = new Font("Microsoft YaHei UI", 9F);
-        _engineCombo.Width = 104;
+        _engineCombo.Size = new Size(104, 32);
         _engineCombo.Margin = new Padding(0, 4, 6, 0);
         foreach (var engine in UrlResolver.SearchEngines.Keys)
         {
-            _engineCombo.Items.Add(engine);
+            _engineCombo.AddItem(engine);
         }
         _engineCombo.SelectedItem = _searchEngine;
-        _engineCombo.SelectedIndexChanged += (_, _) => OnEngineChanged();
-        rightFlow.Controls.Add(_engineCombo);
+        _engineCombo.SelectedItemChanged += (_, _) => OnEngineChanged();
+        _rightFlow.Controls.Add(_engineCombo);
 
         _menuButton.Text = "⋮";
         _menuButton.Font = new Font("Segoe UI Symbol", 12F);
         _menuButton.FlatStyle = FlatStyle.Flat;
         _menuButton.FlatAppearance.BorderSize = 0;
         _menuButton.BackColor = Color.Transparent;
-        _menuButton.ForeColor = Color.FromArgb(95, 99, 104);
+        _menuButton.ForeColor = AppTheme.Icon;
         _menuButton.Size = new Size(34, 34);
         _menuButton.Margin = new Padding(0, 2, 0, 0);
         _menuButton.Cursor = Cursors.Hand;
         _menuButton.TabStop = false;
         _menuButton.Click += (_, _) => ShowMenu();
-        rightFlow.Controls.Add(_menuButton);
-        table.Controls.Add(rightFlow, 2, 0);
+        _toolTip.SetToolTip(_menuButton, "菜单");
+        _rightFlow.Controls.Add(_menuButton);
+        _toolbarTable.Controls.Add(_rightFlow, 2, 0);
 
-        toolbar.Controls.Add(table);
-        return toolbar;
+        _toolbar.Controls.Add(_toolbarTable);
+        return _toolbar;
     }
 
     private void BuildFindBar()
     {
-        var layout = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            Padding = Padding.Empty,
-            Margin = Padding.Empty,
-            BackColor = Color.White,
-        };
+        _findLayout.Dock = DockStyle.Fill;
+        _findLayout.FlowDirection = FlowDirection.LeftToRight;
+        _findLayout.WrapContents = false;
+        _findLayout.Padding = Padding.Empty;
+        _findLayout.Margin = Padding.Empty;
+        _findLayout.BackColor = AppTheme.Surface;
         _findEdit.Width = 280;
         _findEdit.PlaceholderText = "在网页中查找";
         _findEdit.Margin = new Padding(0, 2, 6, 0);
+        _findEdit.BackColor = AppTheme.Omnibox;
+        _findEdit.ForeColor = AppTheme.Text;
+        _findEdit.BorderStyle = BorderStyle.FixedSingle;
         _findEdit.TextChanged += (_, _) => FindText(true);
         _findEdit.KeyDown += (_, e) =>
         {
@@ -317,29 +318,34 @@ public sealed class MainForm : Form, IMessageFilter
                 HideFind();
             }
         };
-        layout.Controls.Add(_findEdit);
+        _findLayout.Controls.Add(_findEdit);
 
-        layout.Controls.Add(MakeTextButton("上一个", () => FindText(false)));
-        layout.Controls.Add(MakeTextButton("下一个", () => FindText(true)));
+        _findLayout.Controls.Add(MakeTextButton("上一个", () => FindText(false)));
+        _findLayout.Controls.Add(MakeTextButton("下一个", () => FindText(true)));
         _findLabel.AutoSize = true;
         _findLabel.Margin = new Padding(8, 8, 0, 0);
-        _findLabel.ForeColor = Color.FromArgb(95, 99, 104);
-        layout.Controls.Add(_findLabel);
-        layout.Controls.Add(MakeTextButton("关闭", HideFind));
-        _findBar.Controls.Add(layout);
+        _findLabel.ForeColor = AppTheme.Muted;
+        _findLayout.Controls.Add(_findLabel);
+        _findLayout.Controls.Add(MakeTextButton("关闭", HideFind));
+        _findBar.Controls.Add(_findLayout);
         _findBar.Visible = false;
     }
 
-    private static Button MakeTextButton(string text, Action action)
+    private Button MakeTextButton(string text, Action action)
     {
         var button = new Button
         {
             Text = text,
             AutoSize = true,
             FlatStyle = FlatStyle.Flat,
+            BackColor = AppTheme.Surface,
+            ForeColor = AppTheme.Text,
             Margin = new Padding(0, 2, 6, 0),
         };
+        button.FlatAppearance.BorderColor = AppTheme.Border;
+        button.FlatAppearance.BorderSize = 1;
         button.Click += (_, _) => action();
+        _findButtons.Add(button);
         return button;
     }
 
@@ -349,6 +355,8 @@ public sealed class MainForm : Form, IMessageFilter
         {
             Font = new Font("Microsoft YaHei UI", 9F),
             ShowImageMargin = false,
+            BackColor = AppTheme.Menu,
+            ForeColor = AppTheme.Text,
         };
         menu.Items.Add("新建标签页    Ctrl+T", null, (_, _) => AddTab());
         menu.Items.Add("关闭当前标签页    Ctrl+W", null, (_, _) => CloseActiveTab());
@@ -363,6 +371,7 @@ public sealed class MainForm : Form, IMessageFilter
         menu.Items.Add("全屏    F11", null, (_, _) => ToggleFullScreen());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("导入浏览器数据…", null, (_, _) => OpenImportBrowserData());
+        menu.Items.Add("个性化…", null, (_, _) => OpenPersonalize());
         menu.Items.Add("设置", null, (_, _) => OpenSettings());
         menu.Items.Add("退出", null, (_, _) => Close());
         menu.Show(_menuButton, new Point(0, _menuButton.Height));
@@ -401,24 +410,121 @@ public sealed class MainForm : Form, IMessageFilter
         dialog.ShowDialog(this);
     }
 
+    public void OpenPersonalizeFromPage()
+    {
+        if (IsDisposed || Disposing)
+        {
+            return;
+        }
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(OpenPersonalize));
+            return;
+        }
+        OpenPersonalize();
+    }
+
+    private void OpenPersonalize()
+    {
+        using var dialog = new PersonalizeDialog(this);
+        dialog.ShowDialog(this);
+    }
+
     public void ApplySettingsFromAppData()
     {
         _searchEngine = UrlResolver.SearchEngines.ContainsKey(AppData.Settings.SearchEngine)
             ? AppData.Settings.SearchEngine
             : UrlResolver.DefaultEngine;
-        if (_engineCombo.SelectedItem?.ToString() != _searchEngine)
+        if (_engineCombo.SelectedItem != _searchEngine)
         {
             _engineCombo.SelectedItem = _searchEngine;
         }
         UpdatePlaceholder();
+        ApplyTheme();
         ApplyBookmarksVisibility();
         RefreshBookmarksBar();
         UpdateStar();
-        var active = _active;
-        if (active != null && (active.Address.Length == 0 || active.Address == "about:blank"))
+        foreach (var tab in _tabs.Where(IsStartPage).ToList())
         {
-            LoadStartPage(active.Browser);
+            LoadStartPage(tab.Browser);
         }
+    }
+
+    private static bool IsStartPage(TabEntry entry)
+    {
+        if (entry == null || string.IsNullOrEmpty(entry.Address) || entry.Address == "about:blank")
+        {
+            return true;
+        }
+        return entry.Address.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ApplyTheme()
+    {
+        BackColor = AppTheme.Window;
+        ForeColor = AppTheme.Text;
+        _root.BackColor = AppTheme.Window;
+        _tabStrip.BackColor = AppTheme.TabStrip;
+        _tabsFlow.BackColor = Color.Transparent;
+        _toolbar.BackColor = AppTheme.Window;
+        _toolbarTable.BackColor = AppTheme.Window;
+        _navFlow.BackColor = AppTheme.Window;
+        _rightFlow.BackColor = AppTheme.Window;
+        _contentLayout.BackColor = AppTheme.Window;
+        _browserHost.BackColor = AppTheme.Window;
+        _bookmarksBar.BackColor = AppTheme.Window;
+        _findBar.BackColor = AppTheme.Surface;
+        _findLayout.BackColor = AppTheme.Surface;
+        _findEdit.BackColor = AppTheme.Omnibox;
+        _findEdit.ForeColor = AppTheme.Text;
+        _findLabel.ForeColor = AppTheme.Muted;
+        foreach (var button in _findButtons)
+        {
+            button.BackColor = AppTheme.Surface;
+            button.ForeColor = AppTheme.Text;
+            button.FlatAppearance.BorderColor = AppTheme.Border;
+        }
+        _engineCombo.Invalidate();
+        _menuButton.BackColor = Color.Transparent;
+        _menuButton.ForeColor = AppTheme.Icon;
+        _starButton.BackColor = Color.Transparent;
+        _newTabButton.Invalidate();
+        _themeButton.Invalidate();
+        _backButton.Invalidate();
+        _forwardButton.Invalidate();
+        _reloadButton.Invalidate();
+        foreach (var tab in _tabs)
+        {
+            tab.Header.Invalidate();
+            tab.Browser.BackColor = AppTheme.Window;
+        }
+        _omnibox.ApplyTheme();
+        RefreshBookmarksBar();
+        UpdateStar();
+        ApplyTitleBarTheme();
+    }
+
+    private void ApplyTitleBarTheme()
+    {
+        if (!IsHandleCreated)
+        {
+            return;
+        }
+        try
+        {
+            var value = AppTheme.IsDark ? 1 : 0;
+            DwmSetWindowAttribute(Handle, 20, ref value, sizeof(int));
+            DwmSetWindowAttribute(Handle, 19, ref value, sizeof(int));
+        }
+        catch
+        {
+        }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyTitleBarTheme();
     }
 
     private void ApplyBookmarksVisibility()
@@ -443,10 +549,9 @@ public sealed class MainForm : Form, IMessageFilter
         AppData.Settings.SearchEngine = engine;
         AppData.SaveSettings();
         UpdatePlaceholder();
-        var active = _active;
-        if (active != null && (active.Address.Length == 0 || active.Address == "about:blank"))
+        foreach (var tab in _tabs.Where(IsStartPage).ToList())
         {
-            LoadStartPage(active.Browser);
+            LoadStartPage(tab.Browser);
         }
     }
 
@@ -470,12 +575,13 @@ public sealed class MainForm : Form, IMessageFilter
                 Text = bookmark.Title,
                 AutoSize = true,
                 FlatStyle = FlatStyle.Flat,
-                ForeColor = Color.FromArgb(60, 64, 67),
-                BackColor = Color.White,
+                ForeColor = AppTheme.Text,
+                BackColor = AppTheme.Window,
                 Margin = new Padding(0, 0, 4, 0),
                 Tag = bookmark,
             };
             button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor = AppTheme.Hover;
             button.Click += (_, _) => OpenUrlInNewTab(bookmark.Url);
             _bookmarksBar.Controls.Add(button);
         }
@@ -485,7 +591,7 @@ public sealed class MainForm : Form, IMessageFilter
             {
                 Text = "收藏网页后会显示在这里",
                 AutoSize = true,
-                ForeColor = Color.FromArgb(128, 134, 139),
+                ForeColor = AppTheme.Subtle,
                 Margin = new Padding(4, 7, 0, 0),
             };
             _bookmarksBar.Controls.Add(empty);
@@ -505,14 +611,14 @@ public sealed class MainForm : Form, IMessageFilter
         _starButton.Text = bookmarked ? "★" : "☆";
         _starButton.ForeColor = bookmarked
             ? Color.FromArgb(244, 180, 0)
-            : Color.FromArgb(95, 99, 104);
+            : AppTheme.Icon;
         _starUpdating = false;
     }
 
     private void ToggleBookmark()
     {
         var entry = _active;
-        if (entry == null || string.IsNullOrWhiteSpace(entry.Address) || entry.Address == "about:blank")
+        if (entry == null || IsStartPage(entry))
         {
             return;
         }
@@ -536,6 +642,7 @@ public sealed class MainForm : Form, IMessageFilter
         {
             Dock = DockStyle.Fill,
             Visible = false,
+            BackColor = AppTheme.Window,
         };
         var header = new TabHeader { Title = "新标签页" };
         var entry = new TabEntry
@@ -547,6 +654,7 @@ public sealed class MainForm : Form, IMessageFilter
         _browserHost.Controls.Add(browser);
         InsertTabHeader(header);
         _tabs.Add(entry);
+        LayoutTabs();
 
         header.Activated += (_, _) => ActivateTab(entry);
         header.CloseRequested += (_, _) => CloseTab(entry);
@@ -592,6 +700,7 @@ public sealed class MainForm : Form, IMessageFilter
         });
         browser.KeyboardHandler = new BrowserKeyboardHandler(this);
         browser.LifeSpanHandler = new BrowserLifeSpanHandler(this);
+        browser.RequestHandler = new BrowserRequestHandler(this);
         browser.DownloadHandler = _downloads;
 
         if (!background)
@@ -661,9 +770,24 @@ public sealed class MainForm : Form, IMessageFilter
         }
     }
 
+    private void LayoutTabs()
+    {
+        if (_tabsFlow.ClientSize.Width <= 0 || _tabs.Count == 0)
+        {
+            return;
+        }
+        var plusWidth = _newTabButton.Width + _newTabButton.Margin.Horizontal + 4;
+        var available = _tabsFlow.ClientSize.Width - plusWidth;
+        var width = Math.Clamp(available / _tabs.Count - 3, 86, 170);
+        foreach (var tab in _tabs)
+        {
+            tab.Header.Width = width;
+        }
+    }
+
     private void LoadStartPage(ChromiumWebBrowser browser)
     {
-        var html = StartPage.Build(_searchEngine);
+        var html = StartPage.Build(_searchEngine, AppData.Settings, AppData.Bookmarks);
         browser.Load("data:text/html;charset=utf-8," + Uri.EscapeDataString(html));
     }
 
@@ -722,6 +846,7 @@ public sealed class MainForm : Form, IMessageFilter
         _browserHost.Controls.Remove(entry.Browser);
         entry.Browser.Dispose();
         entry.Header.Dispose();
+        LayoutTabs();
 
         if (_tabs.Count == 0)
         {

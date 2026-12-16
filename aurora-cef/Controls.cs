@@ -8,6 +8,8 @@ public enum NavKind
     Back,
     Forward,
     Reload,
+    NewTab,
+    Theme,
 }
 
 public sealed class NavButton : Control
@@ -57,11 +59,11 @@ public sealed class NavButton : Control
 
         if (_hover && Enabled)
         {
-            using var hoverBrush = new SolidBrush(Color.FromArgb(241, 243, 244));
+            using var hoverBrush = new SolidBrush(AppTheme.Hover);
             g.FillEllipse(hoverBrush, 1, 1, Width - 2, Height - 2);
         }
 
-        var color = Enabled ? Color.FromArgb(95, 99, 104) : Color.FromArgb(198, 201, 204);
+        var color = Enabled ? AppTheme.Icon : AppTheme.IconDisabled;
         using var pen = new Pen(color, 2.0f)
         {
             StartCap = LineCap.Round,
@@ -82,6 +84,12 @@ public sealed class NavButton : Control
                 break;
             case NavKind.Reload:
                 DrawReload(g, pen, color, cx, cy);
+                break;
+            case NavKind.NewTab:
+                DrawPlus(g, pen, cx, cy);
+                break;
+            case NavKind.Theme:
+                DrawTheme(g, pen, color, cx, cy);
                 break;
         }
     }
@@ -114,6 +122,21 @@ public sealed class NavButton : Control
                 new PointF(cx + 12.5f, cy - 3.0f),
                 new PointF(cx + 5.0f, cy - 6.5f),
             });
+    }
+
+    private static void DrawPlus(Graphics g, Pen pen, float cx, float cy)
+    {
+        const float arm = 5.5f;
+        g.DrawLine(pen, cx - arm, cy, cx + arm, cy);
+        g.DrawLine(pen, cx, cy - arm, cx, cy + arm);
+    }
+
+    private static void DrawTheme(Graphics g, Pen pen, Color color, float cx, float cy)
+    {
+        var rect = new RectangleF(cx - 7.5f, cy - 7.5f, 15, 15);
+        g.DrawEllipse(pen, rect);
+        using var brush = new SolidBrush(color);
+        g.FillPie(brush, rect.X, rect.Y, rect.Width, rect.Height, 90, 180);
     }
 }
 
@@ -208,13 +231,13 @@ public sealed class TabHeader : Control
         if (Selected)
         {
             using var path = RoundedTop(ClientRectangle, 10);
-            using var brush = new SolidBrush(Color.White);
+            using var brush = new SolidBrush(AppTheme.TabSelected);
             g.FillPath(brush, path);
         }
         else if (_hover)
         {
             using var path = RoundedTop(ClientRectangle, 10);
-            using var brush = new SolidBrush(Color.FromArgb(211, 214, 218));
+            using var brush = new SolidBrush(AppTheme.TabHover);
             g.FillPath(brush, path);
         }
 
@@ -224,7 +247,7 @@ public sealed class TabHeader : Control
             Title,
             Font,
             textRect,
-            Color.FromArgb(60, 64, 67),
+            AppTheme.Text,
             TextFormatFlags.Left
                 | TextFormatFlags.VerticalCenter
                 | TextFormatFlags.EndEllipsis
@@ -233,10 +256,10 @@ public sealed class TabHeader : Control
         var closeRect = CloseRect;
         if (_hoverClose)
         {
-            using var hoverBrush = new SolidBrush(Color.FromArgb(218, 220, 224));
+            using var hoverBrush = new SolidBrush(AppTheme.TabCloseHover);
             g.FillEllipse(hoverBrush, closeRect);
         }
-        using var closePen = new Pen(Color.FromArgb(95, 99, 104), 1.5f)
+        using var closePen = new Pen(AppTheme.Icon, 1.5f)
         {
             StartCap = LineCap.Round,
             EndCap = LineCap.Round,
@@ -291,7 +314,7 @@ public sealed class Omnibox : Panel
 
     public Omnibox()
     {
-        BackColor = Color.FromArgb(241, 243, 244);
+        BackColor = AppTheme.Omnibox;
         SetStyle(
             ControlStyles.UserPaint
                 | ControlStyles.AllPaintingInWmPaint
@@ -302,8 +325,8 @@ public sealed class Omnibox : Panel
         _textBox = new TextBox
         {
             BorderStyle = BorderStyle.None,
-            BackColor = Color.FromArgb(241, 243, 244),
-            ForeColor = Color.FromArgb(32, 33, 36),
+            BackColor = AppTheme.Omnibox,
+            ForeColor = AppTheme.Text,
             Font = new Font("Microsoft YaHei UI", 10F),
         };
         _textBox.KeyDown += (_, e) =>
@@ -316,18 +339,26 @@ public sealed class Omnibox : Panel
         };
         _textBox.Enter += (_, _) =>
         {
-            _textBox.BackColor = Color.White;
+            _textBox.BackColor = AppTheme.OmniboxFocus;
             Invalidate();
         };
         _textBox.Leave += (_, _) =>
         {
-            _textBox.BackColor = Color.FromArgb(241, 243, 244);
+            _textBox.BackColor = AppTheme.Omnibox;
             Invalidate();
         };
         _textBox.HandleCreated += (_, _) =>
             SendMessage(_textBox.Handle, EmSetCueBanner, (IntPtr)1, _placeholder);
         Controls.Add(_textBox);
         Height = 36;
+    }
+
+    public void ApplyTheme()
+    {
+        BackColor = AppTheme.Omnibox;
+        _textBox.BackColor = _textBox.Focused ? AppTheme.OmniboxFocus : AppTheme.Omnibox;
+        _textBox.ForeColor = AppTheme.Text;
+        Invalidate();
     }
 
     public new void Focus()
@@ -362,11 +393,150 @@ public sealed class Omnibox : Panel
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var rect = new Rectangle(0, 0, Width - 1, Height - 1);
         using var path = RoundedRect(rect, 18);
-        using var brush = new SolidBrush(_textBox.Focused ? Color.White : Color.FromArgb(241, 243, 244));
+        using var brush = new SolidBrush(_textBox.Focused ? AppTheme.OmniboxFocus : AppTheme.Omnibox);
         g.FillPath(brush, path);
         using var pen = new Pen(
-            _textBox.Focused ? Color.FromArgb(26, 115, 232) : Color.FromArgb(241, 243, 244));
+            _textBox.Focused ? AppTheme.Accent : AppTheme.Omnibox);
         g.DrawPath(pen, path);
+    }
+
+    private static GraphicsPath RoundedRect(Rectangle rect, int radius)
+    {
+        var path = new GraphicsPath();
+        var d = radius * 2;
+        path.AddArc(rect.Left, rect.Top, d, d, 180, 90);
+        path.AddArc(rect.Right - d, rect.Top, d, d, 270, 90);
+        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+        path.AddArc(rect.Left, rect.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+}
+
+public sealed class EngineSelector : Control
+{
+    private readonly List<string> _items = new();
+    private string _selected = string.Empty;
+    private bool _hover;
+
+    public event EventHandler SelectedItemChanged;
+
+    public string SelectedItem
+    {
+        get => _selected;
+        set
+        {
+            if (_selected == value)
+            {
+                return;
+            }
+            _selected = value ?? string.Empty;
+            Invalidate();
+        }
+    }
+
+    public EngineSelector()
+    {
+        Size = new Size(104, 32);
+        Cursor = Cursors.Hand;
+        TabStop = false;
+        SetStyle(
+            ControlStyles.UserPaint
+                | ControlStyles.AllPaintingInWmPaint
+                | ControlStyles.OptimizedDoubleBuffer
+                | ControlStyles.ResizeRedraw,
+            true);
+    }
+
+    public void AddItem(string item)
+    {
+        _items.Add(item);
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        _hover = true;
+        Invalidate();
+        base.OnMouseEnter(e);
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        _hover = false;
+        Invalidate();
+        base.OnMouseLeave(e);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left)
+        {
+            return;
+        }
+        var menu = new ContextMenuStrip
+        {
+            Font = Font,
+            ShowImageMargin = false,
+            BackColor = AppTheme.Menu,
+            ForeColor = AppTheme.Text,
+        };
+        foreach (var item in _items)
+        {
+            var entry = new ToolStripMenuItem(item)
+            {
+                Checked = item == _selected,
+                ForeColor = AppTheme.Text,
+                BackColor = AppTheme.Menu,
+            };
+            entry.Click += (_, _) =>
+            {
+                if (_selected != item)
+                {
+                    _selected = item;
+                    Invalidate();
+                    SelectedItemChanged?.Invoke(this, EventArgs.Empty);
+                }
+            };
+            menu.Items.Add(entry);
+        }
+        menu.Show(this, new Point(0, Height));
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var rect = new Rectangle(0, 0, Width - 1, Height - 1);
+        using var path = RoundedRect(rect, 8);
+        using var background = new SolidBrush(_hover ? AppTheme.Hover : AppTheme.Omnibox);
+        g.FillPath(background, path);
+
+        var textRect = new Rectangle(10, 0, Width - 30, Height);
+        TextRenderer.DrawText(
+            g,
+            _selected,
+            Font,
+            textRect,
+            AppTheme.Text,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+        var cx = Width - 15f;
+        var cy = Height / 2f;
+        using var pen = new Pen(AppTheme.Icon, 1.6f)
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round,
+        };
+        g.DrawLines(
+            pen,
+            new[]
+            {
+                new PointF(cx - 4, cy - 2),
+                new PointF(cx, cy + 2),
+                new PointF(cx + 4, cy - 2),
+            });
     }
 
     private static GraphicsPath RoundedRect(Rectangle rect, int radius)
